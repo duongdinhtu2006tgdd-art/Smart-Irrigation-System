@@ -8,7 +8,7 @@ The system records fruit counts and ripening stages alongside irrigation events 
 
 ![System diagram showing fruit detection on the Raspberry Pi 5, local pump control on the ESP32, and a web server for monitoring and manual requests](docs/system-architecture.png)
 
-*Figure 1. The ESP32 controls the pump locally. The dashed red path carries a watering request only when an operator initiates it from the dashboard.* [Original diagram in Vietnamese](docs/system-original.webp)
+*Figure 1. The ESP32 controls the pump locally. The dashed red path carries a watering request only when an operator initiates it from the dashboard.*
 
 | Subsystem | Responsibilities |
 |---|---|
