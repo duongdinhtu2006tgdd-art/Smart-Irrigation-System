@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cà chua · Giám sát tưới</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f3;color:#17392f;font:15px/1.5 system-ui,sans-serif}
+main,header>div{width:min(1100px,94vw);margin:auto}header{background:#153d32;color:#fff}header>div,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header>div{min-height:67px;padding:10px 0}
+b.logo{font-size:19px;letter-spacing:-.5px}b.logo:before{content:"";display:inline-block;background:#fa8465;width:16px;height:16px;border-radius:50% 50% 46% 46%;margin-right:10px;box-shadow:0 -4px 0 -1px #acdba5}
+#online{font-size:13px}h1{font-size:29px;letter-spacing:-1px;margin:0}h2{font-size:17px;margin:0 0 14px}small,.muted{color:#61746d;font-size:13px}
+main{padding:28px 0}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:22px 0 14px}.card{background:white;border:1px solid #d8e2db;border-radius:14px;padding:20px;min-width:0}.metric{font-size:30px;font-weight:650;letter-spacing:-1px;margin:6px 0}.focus{background:#dbefdf;border-color:#bcdec5}.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+button,input{font:inherit;border:1px solid #ccd8d0;border-radius:8px;padding:10px 13px;color:inherit;background:white}button{cursor:pointer;font-weight:600;font-size:14px}button.primary{background:#156749;color:white;border-color:#156749}button.stop{color:#a33221;border-color:#e6c2ba}button:disabled{opacity:.45;cursor:default}button:hover:enabled{filter:brightness(.94)}#ml{width:105px}.actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}p{margin:10px 0 0}progress{width:100%;accent-color:#187957;height:12px}#error{color:#b43b22;font-weight:600}
+table{border-collapse:collapse;width:100%;text-align:left;white-space:nowrap;font-size:14px}td,th{padding:12px 12px 12px 0;border-bottom:1px solid #e6ece7}th{font-weight:500;font-size:12px;color:#61746d}td:first-child{font-variant-numeric:tabular-nums}
+.scroll{overflow:auto}.login{max-width:430px;margin:12vh auto;padding:32px}.login input,.login button{width:100%;margin-top:16px}
+#logout{font-size:12px;color:white;background:none;border:0;padding:4px 8px}#notice{color:#825316}.small{font-size:13px;padding:7px 10px}#empty{text-align:center;padding:26px}
+@media(max-width:850px){.grid{grid-template-columns:1fr 1fr}.pair{grid-template-columns:1fr}.card{padding:15px}.metric{font-size:25px}h1{font-size:25px}}@media(max-width:480px){.grid{gap:9px}.metric{font-size:22px}.card{padding:12px}small{font-size:12px}}
+</style>
+</head>
+<body>
+<header><div><b class="logo">Cà chua AIoT</b><div class="actions"><span id="online">Chưa đăng nhập</span><button id="logout" hidden>Đăng xuất</button></div></div></header>
+<main>
+<form id="login" class="card login">
+<h1>Giám sát tưới</h1><p class="muted">Nhập mã vận hành của máy chủ tại chậu.</p>
+<input type="password" autocomplete="current-password" id="key" placeholder="Mã vận hành" required aria-label="Mã vận hành">
+<button class="primary">Kết nối</button><p id="problem" role="alert"></p>
+</form>
+<section id="screen" hidden>
+<div class="row"><div><h1>Chậu cà chua</h1><small id="mode">Đợi ESP32</small></div><div class="actions"><button class="small" data-file="samples">Tải số đo CSV</button><button class="small" data-file="runs">Tải lịch sử CSV</button></div></div>
+<div class="grid">
+<div class="card focus">Độ ẩm đất<div class="metric" id="soil">—</div><small id="raw"></small></div>
+<div class="card">Không khí<div class="metric" id="temp">—</div><small id="air"></small></div>
+<div class="card">Giai đoạn quả<div class="metric" id="stage">—</div><small id="fruit"></small></div>
+<div class="card">Nước hôm nay<div class="metric" id="total">—</div><small>Theo giờ Việt Nam · Cả hai chế độ</small></div></div>
+<div class="pair">
+<div class="card"><div class="row"><h2 id="phase">Chưa có trạng thái</h2><small id="rate"></small></div>
+<progress value="0" max="1" id="meter"></progress><div class="row"><p id="dose"></p><p id="pause" class="muted"></p></div>
+<p id="error"></p><p id="pending" class="muted"></p></div>
+<div class="card"><h2>Tưới thêm tại gốc</h2>
+<form id="water" class="actions"><input id="ml" type="number" min="1" step="1" required placeholder="mL" aria-label="Thể tích bổ sung"><span>mL</span>
+<button class="primary" id="start" disabled>Tưới thêm</button><button type="button" class="stop" id="stop" disabled>Dừng bơm</button></form>
+<p class="muted" id="limit"></p><p id="notice" aria-live="polite"></p></div>
+</div>
+<div class="card">
+<h2>Lịch sử cấp nước</h2>
+<div class="scroll"><table><thead><tr><th>Thời điểm</th><th>Nguồn lệnh</th><th>Mục tiêu</th><th>Thực cấp</th><th>Ẩm trước → sau</th><th>Giai đoạn</th><th>Kết quả</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div id="empty" class="muted">Chưa có lần tưới nào.</div>
+<p class="muted">Tối đa 50 lần gần nhất. Dấu * chỉ lượng đo chưa đầy đủ. Bản ghi chưa rõ ngày được giữ riêng khỏi tổng hôm nay.</p>
+</div>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const put=(id,text)=>$(id).textContent=text;
+const fmt=(x,u='',n=1)=>Number.isFinite(x)?x.toLocaleString('vi-VN',{maximumFractionDigits:n})+u:'—';
+const stages=['0 · Chưa quả','1 · Quả xanh','2 · Chuyển chín'];
+const modes={AUTO:'Tự động theo ngưỡng',MANUAL:'Chỉ tưới thủ công',OFF:'Bơm đang khóa'};
+const phases={IDLE:'Bơm tắt',START:'Chuẩn bị tưới',RUN:'Đang chờ xung nước',STOP:'Chờ dòng chảy dừng',SOAK:'Chờ nước thấm',FAULT:'Đang khóa do lỗi'};
+const reasons={NONE:'',USER:'Đã yêu cầu dừng',TARGET:'Đủ lượng',NO_FLOW:'Không có xung đầu',LOST_FLOW:'Mất xung',TIMEOUT:'Quá thời gian',LEAK:'Có dòng khi bơm tắt',SOIL:'Kiểm tra đầu dò',REBOOT:'Mất nguồn giữa phiên',STORE:'Lỗi bộ nhớ',DRY_LIMIT:'Đất vẫn khô sau nhiều lần tưới',TOO_MUCH:'Vượt giới hạn nước',WAIT:'Chờ ESP32 xác nhận',ACCEPTED:'ESP32 đã nhận lệnh',UNKNOWN:'Chưa rõ kết quả. Kiểm tra trạng thái trước khi thử lại.',OFFLINE:'Thiết bị mất kết nối',VOLUME:'Lượng nước không hợp lệ',BUSY:'Chưa thể bắt đầu phiên mới',STOPPED:'Đã gửi yêu cầu dừng',FAULT:'Thiết bị đang khóa lỗi',DISARMED:'Bơm đang khóa',PENDING:'Đang chờ lệnh trước'};
+let ws,key='',retry;
+function view(d){
+ const s=d.state;
+ put('online', d.online?'● ESP32 trực tuyến':'○ ESP32 ngoại tuyến');
+ const set=(id,txt)=>put(id,s?txt:'—');
+ put('mode',s?modes[s.mode]+(s.threshold?' · Ngưỡng '+s.threshold+'% · Liều '+s.dose_ml+' mL':' · Chưa hiệu chuẩn'):'Đợi bản tin từ thiết bị');
+ set('soil',fmt(s?.soil,' %'));set('raw','ADC '+fmt(s?.raw)+' · Biên độ '+fmt(s?.span));
+ set('temp',fmt(s?.temperature,' °C'));set('air','Độ ẩm '+fmt(s?.rh,' %'));
+ set('stage',stages[s?.stage]||'Chưa rõ');set('fruit',s?.ai_valid?s.green+' xanh · '+s.ripe+' chín · '+fmt(s.ripe_pct,'%'):'Chờ ảnh hợp lệ từ Pi 5');
+ set('phase',s?.flow_confirmed?'Đang tưới':phases[s?.phase]);set('rate',fmt(s?.lpm,' L/phút',2));
+ $('meter').max=s?.target_ml||1;$('meter').value=s?.actual_ml||0;
+ set('dose',s?.target_ml?fmt(s.actual_ml)+' / '+s.target_ml+' mL':'Chưa có phiên');
+ set('pause',s?.wait_s?'Còn '+s.wait_s+' giây':'');
+ put('error',s&&s.fault!=='NONE'?reasons[s.fault]||s.fault:'');
+ set('pending','Chờ đồng bộ '+s?.offline_pending+' · Đã ghi đè '+s?.lost_records);
+ set('limit',s?.limit_ml?'Giới hạn '+s.limit_ml+' mL mỗi lần. Không thể tưới khi chờ thấm.':'Hiệu chuẩn và mở khóa ở ESP32 trước khi tưới.');
+ $('ml').max=s?.limit_ml||1;
+ $('start').disabled=!s || s.phase!=='IDLE' || s.mode==='OFF' || !Number.isFinite(s.soil) || !!s.wait_s || d.ack?.result==='WAIT';
+ $('stop').disabled=!s;
+ if(d.ack)put('notice',reasons[d.ack.result]||d.ack.result);
+}
+function historyRows(data){
+ put('total',fmt(data.today_ml,' mL'));$('rows').replaceChildren();$('empty').hidden=!!data.runs.length;
+ for(const r of data.runs){
+  const row=$('rows').insertRow();
+  const values=[r.started?r.started.slice(0,19).replace('T',' '):'Chưa rõ ngày',r.source==='AUTO'?'Tự động':'Tưới thêm',
+  fmt(r.target_ml,' mL'),fmt(r.actual_ml,' mL')+(r.partial?' *':''),fmt(r.before,'%')+' → '+fmt(r.after,'%'),
+  stages[r.stage]||'Chưa rõ',r.revision===1?'Chờ thấm':reasons[r.reason]||r.reason];
+  for(const v of values)row.insertCell().textContent=v;
+ }
+}
+function connect(){
+ clearTimeout(retry);
+ const sock=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ui');ws=sock;
+ sock.onopen=()=>sock.send(JSON.stringify({token:key}));
+ sock.onmessage=e=>{
+  if(ws!==sock)return;
+  const d=JSON.parse(e.data);
+  $('login').hidden=true;$('screen').hidden=false;$('logout').hidden=false;
+  if(d.type==='view')view(d);else if(d.type==='history')historyRows(d);else put('notice',reasons[d.result]||d.result);
+ };
+ sock.onclose=e=>{
+  if(ws!==sock)return;
+  view({online:false});put('online','Mất kết nối máy chủ');
+  if(e.code===4003){put('problem','Mã vận hành không đúng.');key='';$('login').hidden=false;$('screen').hidden=true;}
+  else if(key)retry=setTimeout(connect,3000);
+ };
+}
+$('login').onsubmit=e=>{e.preventDefault();key=$('key').value;$('key').value='';put('problem','');connect();};
+$('logout').onclick=()=>location.reload();
+$('water').onsubmit=e=>{e.preventDefault();if($('start').disabled||ws.readyState!==1)return;
+ $('start').disabled=true;put('notice',reasons.WAIT);ws.send(JSON.stringify({op:'water',ml:Number($('ml').value)}));};
+$('stop').onclick=()=>{if(ws.readyState===1)ws.send(JSON.stringify({op:'stop'}));};
+for(const b of document.querySelectorAll('[data-file]'))b.onclick=async()=>{
+ const file=b.dataset.file+'.csv';
+ const res=await fetch('/'+file,{headers:{Authorization:'Bearer '+key}});
+ if(!res.ok)return;const a=document.createElement('a');a.href=URL.createObjectURL(await res.blob());a.download=file;
+ a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+};
+</script>
+</body></html>

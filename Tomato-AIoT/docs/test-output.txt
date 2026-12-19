@@ -1,0 +1,14 @@
+PASS: 147 logic and persistence checks
+PASS: authentication, offline rejection, volume validation, manual ACK, stop, reconnect
+PASS: SQLite preview/final, no duplicate replay, both modes, unknown date, two CSV files
+PASS: Chromium desktop + mobile, UI command and flow confirmation, stop button
+
+esp32dev / OFFLINE
+RAM:   [=         ]   7.9% (used 25804 bytes from 327680 bytes)
+Flash: [==        ]  22.8% (used 299137 bytes from 1310720 bytes)
+========================= [SUCCESS] Took 6.35 seconds =========================
+
+esp32dev / Wi-Fi + WebSocket
+RAM:   [==        ]  15.2% (used 49664 bytes from 327680 bytes)
+Flash: [=======   ]  69.7% (used 914097 bytes from 1310720 bytes)
+========================= [SUCCESS] Took 7.70 seconds =========================

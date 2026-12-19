@@ -1,0 +1,9 @@
+.pio/
+.vscode/
+include/local.h
+server/keys.json
+*.db*
+__pycache__/
+.venv/
+*.pyc
+tests/bin/
