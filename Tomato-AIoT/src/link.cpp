@@ -34,6 +34,7 @@ Ms ticks() {
 void onEvent(void *, esp_event_base_t, int32_t event, void *arg) {
     if (event == WEBSOCKET_EVENT_CONNECTED || event == WEBSOCKET_EVENT_DISCONNECTED ||
         event == WEBSOCKET_EVENT_CLOSED || event == WEBSOCKET_EVENT_ERROR) {
+        Serial.printf("[LINK] WS event=%ld\n", (long)event);
         active.store(0);
         ++generation;
         return;
@@ -86,7 +87,7 @@ void send(cJSON *obj) {
     cJSON_free(body);
 }
 const char *field(cJSON *p, const char *k) {
-    const auto v = cJSON_GetObjectItemCaseSensitive(p, k);
+const auto v = cJSON_GetObjectItemCaseSensitive(p, k);
     return cJSON_IsString(v) ? v->valuestring : "";
 }
 void ingest(Rx &r) {
@@ -163,7 +164,7 @@ void environment(cJSON *o, const Air &a, const Vision &ai, Ms ref) {
     num(o, "ai_seq", ai.seq, ai.known);
     num(o, "ai_age_ms", ref - ai.at, ai.known && ref >= ai.at);
     const int n = ai.green + ai.ripe;
-    num(o, "ripe_pct", n > 0 ? 100.0 * ai.ripe / n : 0, valid && n > 0);
+num(o, "ripe_pct", n > 0 ? 100.0 * ai.ripe / n : 0, valid && n > 0);
 }
 void status(const Snapshot &s) {
     auto o = cJSON_CreateObject();
@@ -226,6 +227,7 @@ void event(const Record &r, const Snapshot &s) {
 void worker(void *) {
     WiFi.persistent(false);
     WiFi.mode(WIFI_STA);
+    WiFi.setSleep(false);
     WiFi.setAutoReconnect(true);
     WiFi.begin(WIFI_NAME, WIFI_PASSWORD);
     esp_websocket_client_config_t cfg = {};
@@ -239,14 +241,16 @@ void worker(void *) {
         return;
     }
     esp_websocket_register_events(ws, WEBSOCKET_EVENT_ANY, onEvent, nullptr);
-    bool started = false;
+    bool started = false, wifiUp = false;
     Ms lastConnect = 0, lastSend = 0, lastEvent = 0, progress = 0;
     char sentId[21] = {};
     uint8_t sentRev = 0;
     uint32_t sentLink = 0;
+    Serial.printf("[LINK] Connecting WiFi '%s' -> %s\n", WIFI_NAME, WS_URI);
     for (;;) {
-        const Ms now = ticks();
+const Ms now = ticks();
         if (WiFi.status() != WL_CONNECTED) {
+            wifiUp = false;
             active.store(0);
             if (started) {
                 esp_websocket_client_stop(ws);
@@ -255,9 +259,14 @@ void worker(void *) {
             }
             if (now - lastConnect > 15000) {
                 lastConnect = now;
+                Serial.printf("[LINK] WiFi status=%d, retrying...\n", int(WiFi.status()));
                 WiFi.reconnect();
             }
         } else if (!started) {
+            if (!wifiUp) {
+                wifiUp = true;
+                Serial.printf("[LINK] WiFi OK! IP=%s\n", WiFi.localIP().toString().c_str());
+            }
             started = esp_websocket_client_start(ws) == ESP_OK;
             progress = now;
         } else if (active.load() && esp_websocket_client_is_connected(ws)) {

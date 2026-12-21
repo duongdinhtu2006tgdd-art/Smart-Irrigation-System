@@ -1,6 +1,9 @@
 #include "dht22.h"
 #include <Arduino.h>
 
+// Dat 1 neu dung DHT11 (xanh duong), dat 0 neu dung DHT22 (trang)
+#define USE_DHT11 0
+
 #define WAIT_TIMEOUT_US 200
 
 #define BIT_THRESHOLD_US 50
@@ -25,7 +28,7 @@ static dht22_status_t read_raw(uint8_t pin, uint8_t out[5]) {
 
     pinMode(pin, OUTPUT);
     digitalWrite(pin, LOW);
-    delay(2);
+    delay(20); // Giu LOW 20 ms de danh thuc on dinh ca DHT22 va DHT11
 
     pinMode(pin, INPUT_PULLUP);
 
@@ -107,12 +110,17 @@ dht22_status_t dht22_read(dht22_t *dev) {
         return status;
     }
 
+#if USE_DHT11
+    float humidity = (float)raw[0] + (raw[1] < 10 ? raw[1] * 0.1f : 0.0f);
+    float temperature = (float)raw[2] + (raw[3] < 10 ? raw[3] * 0.1f : 0.0f);
+#else
     float humidity = (float)(((uint16_t)raw[0] << 8) | raw[1]) / 10.0f;
 
     uint16_t t_raw = ((uint16_t)(raw[2] & 0x7F) << 8) | raw[3];
-    float temperature = (float)t_raw / 10.0f;
+float temperature = (float)t_raw / 10.0f;
     if (raw[2] & 0x80)
         temperature = -temperature;
+#endif
 
     if (humidity < HUM_MIN || humidity > HUM_MAX || temperature < TEMP_MIN || temperature > TEMP_MAX) {
         dev->error_count++;
